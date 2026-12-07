@@ -677,34 +677,81 @@ static void charger_event_handler(HealthLoop* /*charger_loop*/, uint32_t /*epeve
     if (!ret) ev_dispatch();
 }
 
+static std::string ReadYasvaraChargerTheme() {
+    std::string raw;
+    if (!base::ReadFileToString("/metadata/yasvara_charger/theme", &raw)) {
+        return {};
+    }
+    while (!raw.empty() &&
+           (raw.back() == '\n' || raw.back() == '\r' || raw.back() == ' ' || raw.back() == '\t')) {
+        raw.pop_back();
+    }
+    if (raw.empty() || raw.size() > 24 || raw == "aosp" || raw == "stock") {
+        return {};
+    }
+    for (char c : raw) {
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) {
+            return {};
+        }
+    }
+    return raw;
+}
+
 void Charger::InitAnimation() {
-    bool parse_success;
+    bool parse_success = false;
 
     std::string content;
+    const std::string yas_theme = ReadYasvaraChargerTheme();
 
 #if defined(__ANDROID_VNDK__)
-    if (base::ReadFileToString(vendor_animation_desc_path, &content)) {
-        parse_success = parse_animation_desc(content, &batt_anim_);
-        batt_anim_.set_resource_root(vendor_animation_root);
-    } else {
-        LOGW("Could not open animation description at %s\n", vendor_animation_desc_path);
-        parse_success = false;
+    if (!yas_theme.empty()) {
+        std::string themed_path = "/vendor/etc/res/values/charger/" + yas_theme + "/animation.txt";
+        if (base::ReadFileToString(themed_path, &content)) {
+            parse_success = parse_animation_desc(content, &batt_anim_);
+            if (parse_success) {
+                batt_anim_.set_resource_root(vendor_animation_root);
+                LOGW("Loaded Yasvara offline charger theme '%s' from %s\n", yas_theme.c_str(),
+                     themed_path.c_str());
+            }
+        }
+    }
+    if (!parse_success) {
+        if (base::ReadFileToString(vendor_animation_desc_path, &content)) {
+            parse_success = parse_animation_desc(content, &batt_anim_);
+            batt_anim_.set_resource_root(vendor_animation_root);
+        } else {
+            LOGW("Could not open animation description at %s\n", vendor_animation_desc_path);
+            parse_success = false;
+        }
     }
 #else
-    if (base::ReadFileToString(product_animation_desc_path, &content)) {
-        parse_success = parse_animation_desc(content, &batt_anim_);
-        batt_anim_.set_resource_root(product_animation_root);
-    } else if (base::ReadFileToString(animation_desc_path, &content)) {
-        parse_success = parse_animation_desc(content, &batt_anim_);
-        // Fallback resources always exist in system_animation_root. On legacy devices with an old
-        // ramdisk image, resources may be overridden under root. For example,
-        // /res/images/charger/battery_fail.png may not be the same as
-        // system/core/healthd/images/battery_fail.png in the source tree, but is a device-specific
-        // image. Hence, load from /res, and fall back to /system/etc/res.
-        batt_anim_.set_resource_root(legacy_animation_root, system_animation_root);
-    } else {
-        LOGW("Could not open animation description at %s\n", animation_desc_path);
-        parse_success = false;
+    if (!yas_theme.empty()) {
+        std::string themed_path = "/product/etc/res/values/charger/" + yas_theme + "/animation.txt";
+        if (base::ReadFileToString(themed_path, &content)) {
+            parse_success = parse_animation_desc(content, &batt_anim_);
+            if (parse_success) {
+                batt_anim_.set_resource_root(product_animation_root);
+                LOGW("Loaded Yasvara offline charger theme '%s' from %s\n", yas_theme.c_str(),
+                     themed_path.c_str());
+            }
+        }
+    }
+    if (!parse_success) {
+        if (base::ReadFileToString(product_animation_desc_path, &content)) {
+            parse_success = parse_animation_desc(content, &batt_anim_);
+            batt_anim_.set_resource_root(product_animation_root);
+        } else if (base::ReadFileToString(animation_desc_path, &content)) {
+            parse_success = parse_animation_desc(content, &batt_anim_);
+            // Fallback resources always exist in system_animation_root. On legacy devices with an old
+            // ramdisk image, resources may be overridden under root. For example,
+            // /res/images/charger/battery_fail.png may not be the same as
+            // system/core/healthd/images/battery_fail.png in the source tree, but is a device-specific
+            // image. Hence, load from /res, and fall back to /system/etc/res.
+            batt_anim_.set_resource_root(legacy_animation_root, system_animation_root);
+        } else {
+            LOGW("Could not open animation description at %s\n", animation_desc_path);
+            parse_success = false;
+        }
     }
 #endif
 
