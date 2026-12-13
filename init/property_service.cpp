@@ -1461,6 +1461,25 @@ static void ExportKernelBootProps() {
     };
     for (const auto& prop : prop_map) {
         std::string value = GetProperty(prop.src_prop, prop.default_value);
+        if (std::string_view(prop.dst_prop) == "ro.bootloader" &&
+            (value.empty() || value == "unknown")) {
+            // Some OEM bootloaders (e.g. Xiaomi ABL) omit androidboot.bootloader;
+            // anti-emulator checks flag ro.bootloader=="unknown" as an emulator.
+            std::string sku = GetProperty("ro.boot.hardware.sku", "");
+            if (sku.empty() || sku == "unknown") {
+                sku = GetProperty("ro.boot.hardware", "");
+            }
+            std::string hwver = GetProperty("ro.boot.hwversion", "");
+            if (!sku.empty() && sku != "unknown" && !hwver.empty() && hwver != "unknown") {
+                value = sku + "-" + hwver;
+            } else if (!sku.empty() && sku != "unknown") {
+                value = sku + "-1.0";
+            } else if (!hwver.empty() && hwver != "unknown") {
+                value = "ABL-" + hwver;
+            } else {
+                value = "1.0";
+            }
+        }
         if (value != UNSET) InitPropertySet(prop.dst_prop, value);
     }
 }
