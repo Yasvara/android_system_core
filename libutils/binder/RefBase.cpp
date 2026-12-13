@@ -589,7 +589,7 @@ void RefBase::weakref_type::decWeak(const void* id)
     weakref_impl* const impl = static_cast<weakref_impl*>(this);
     impl->removeWeakRef(id);
     const int32_t c = impl->mWeak.fetch_sub(1, std::memory_order_release);
-    ALOGW_IF(
+    LOG_ALWAYS_FATAL_IF(
             BAD_WEAK(c),
             "decWeak called on %p too many times, possible memory corruption. Consider compiling "
             "with ANDROID_UTILS_REF_BASE_DISABLE_IMPLICIT_CONSTRUCTION for better errors",

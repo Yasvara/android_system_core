@@ -26,14 +26,19 @@
       "File": "memory.events"
     },
     {
-      "Name": "AudioAppCapacityCPUs",
-      "Controller": "cpuset",
-      "File": "audio-app/cpus"
+      "Name": "MemEventsLocal",
+      "Controller": "memory",
+      "File": "memory.events.local"
     },
     {
       "Name": "MemStats",
       "Controller": "memory",
       "File": "memory.stat"
+    },
+    {
+      "Name": "MemCurrent",
+      "Controller": "memory",
+      "File": "memory.current"
     },
     {
       "Name": "MemHigh",
@@ -51,11 +56,6 @@
       "Controller": "memory",
       "File": "memory.soft_limit_in_bytes",
       "FileV2": "memory.low"
-    },
-    {
-      "Name": "MemSwappiness",
-      "Controller": "memory",
-      "File": "memory.swappiness"
     },
     {
       "Name": "SwapMax",
@@ -254,19 +254,6 @@
           {
             "Controller": "cpu",
             "Path": "camera-daemon"
-          }
-        }
-      ]
-    },
-    {
-      "Name": "AudioAppPerformance",
-      "Actions" : [
-        {
-          "Name" : "JoinCgroup",
-          "Params" :
-          {
-            "Controller": "schedtune",
-            "Path": "audio-app"
           }
         }
       ]
@@ -523,46 +510,6 @@
       ]
     },
     {
-      "Name": "AudioAppCapacity",
-      "Actions" : [
-        {
-          "Name" : "JoinCgroup",
-          "Params" :
-          {
-            "Controller": "cpuset",
-            "Path": "audio-app"
-          }
-        }
-      ]
-    },
-
-    {
-      "Name": "BlkIOForeground",
-      "Actions" : [
-        {
-          "Name" : "JoinCgroup",
-          "Params" :
-          {
-            "Controller": "blkio",
-            "Path": ""
-          }
-        }
-      ]
-    },
-    {
-      "Name": "BlkIOBackground",
-      "Actions" : [
-        {
-          "Name" : "JoinCgroup",
-          "Params" :
-          {
-            "Controller": "blkio",
-            "Path": "bg"
-          }
-        }
-      ]
-    },
-    {
       "Name": "LowIoPriority",
       "Actions": [
         {
@@ -677,15 +624,6 @@
             "Name": "MemSoftLimit",
             "Value": "16M"
           }
-        },
-        {
-          "Name": "SetAttribute",
-          "Params":
-          {
-            "Name": "MemSwappiness",
-            "Value": "150"
-
-          }
         }
       ]
     },
@@ -698,14 +636,6 @@
           {
             "Name": "MemSoftLimit",
             "Value": "512M"
-          }
-        },
-        {
-          "Name": "SetAttribute",
-          "Params":
-          {
-            "Name": "MemSwappiness",
-            "Value": "100"
           }
         }
       ]

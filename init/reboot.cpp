@@ -62,8 +62,6 @@
 #include <procinfo/process.h>
 #include <selinux/selinux.h>
 
-#include <cutils/properties.h>
-
 #include "action.h"
 #include "action_manager.h"
 #include "builtin_arguments.h"
@@ -173,7 +171,7 @@ static void TurnOffBacklight() {
         LOG(WARNING) << "cannot find blank_screen in TurnOffBacklight";
         return;
     }
-    if (auto result = service->Start(); !result.ok()) {
+    if (auto result = service->Start(); !result.has_value()) {
         LOG(WARNING) << "Could not start blank_screen service: " << result.error();
     }
 }
@@ -535,10 +533,7 @@ static UmountStat TryUmount(unsigned int cmd, std::chrono::milliseconds timeout)
     if (stat != UMOUNT_STAT_SUCCESS) {
         // Do not delete: Critical log for reboot_fs_integrity_test.
         KLOG_INFO(LOG_TAG, "umount timeout, last resort, kill all and try");
-        bool dumpUmountDebugInfo = property_get_bool("persist.sys.dumpUmountDebugInfo",false);
-        if (dumpUmountDebugInfo) {
-            if (DUMP_ON_UMOUNT_FAILURE) DumpUmountDebuggingInfo();
-        }
+        if (DUMP_ON_UMOUNT_FAILURE) DumpUmountDebuggingInfo();
         // Since umount timedout, we will try to kill all processes
         // and do one more attempt to umount the partitions.
         //
@@ -568,10 +563,7 @@ static UmountStat TryUmount(unsigned int cmd, std::chrono::milliseconds timeout)
         KillAllProcesses(/* force */ true);
         // even if it succeeds, still it is timeout and do not run fsck with all processes killed
         UmountStat st = UmountPartitions(0ms, ota_update_in_progress);
-        if (dumpUmountDebugInfo) {
-            if ((st != UMOUNT_STAT_SUCCESS) && DUMP_ON_UMOUNT_FAILURE)
-                 DumpUmountDebuggingInfo();
-        }
+        if ((st != UMOUNT_STAT_SUCCESS) && DUMP_ON_UMOUNT_FAILURE) DumpUmountDebuggingInfo();
     }
 
     return stat;
@@ -876,6 +868,10 @@ static void DoReboot(unsigned int cmd, const std::string& reason,
     if (GetDataFsType().empty()) {
         sync();
         LogShutdownTime(UMOUNT_STAT_SKIPPED, t);
+        // Terminate all active userspace processes before rebooting. This prevents
+        // pKVM from intercepting warm reset calls as a security precaution while
+        // crosvm_security_vm is still holding guest pages.
+        KillAllProcesses(true);
         RebootSystem(cmd, reboot_target, reason);
         abort();
     }
@@ -889,7 +885,7 @@ static void DoReboot(unsigned int cmd, const std::string& reason,
             // keep debugging tools until non critical ones are all gone.
             s->SetShutdownCritical();
         } else if (to_starts.count(s->name())) {
-            if (auto result = s->Start(); !result.ok()) {
+            if (auto result = s->Start(); !result.has_value()) {
                 LOG(ERROR) << "Could not start shutdown 'to_start' service '" << s->name()
                            << "': " << result.error();
             }
@@ -898,7 +894,7 @@ static void DoReboot(unsigned int cmd, const std::string& reason,
             // Need these for shutdown animations.
         } else if (s->IsShutdownCritical()) {
             // Start shutdown critical service if not started.
-            if (auto result = s->Start(); !result.ok()) {
+            if (auto result = s->Start(); !result.has_value()) {
                 LOG(ERROR) << "Could not start shutdown critical service '" << s->name()
                            << "': " << result.error();
             }
@@ -986,7 +982,7 @@ static void DoReboot(unsigned int cmd, const std::string& reason,
 
     LOG(INFO) << "Ready to unmount apexes. So far shutdown sequence took " << t;
     // 6. unmount active apexes, otherwise they might prevent clean unmount of /data.
-    if (auto ret = UnmountAllApexes(); !ret.ok()) {
+    if (auto ret = UnmountAllApexes(); !ret.has_value()) {
         LOG(ERROR) << ret.error();
     }
     UmountStat stat = TryUmount(cmd, clean_shutdown_timeout - t.duration());

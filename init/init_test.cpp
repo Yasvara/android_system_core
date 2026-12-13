@@ -16,6 +16,7 @@
 
 #include <fstream>
 #include <functional>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <type_traits>
@@ -23,7 +24,7 @@
 #include <android-base/file.h>
 #include <android-base/logging.h>
 #include <android-base/properties.h>
-#include <android-base/stringprintf.h>
+#include <android-base/strings.h>
 #include <android/api-level.h>
 #include <gtest/gtest.h>
 #include <selinux/selinux.h>
@@ -47,7 +48,7 @@
 using android::base::GetIntProperty;
 using android::base::GetProperty;
 using android::base::SetProperty;
-using android::base::StringPrintf;
+using android::base::StrCat;
 using android::base::StringReplace;
 using android::base::WaitForProperty;
 using namespace std::literals;
@@ -377,10 +378,12 @@ TEST(init, OverrideService) {
 service A something
     class first
     user nobody
+
 service A something
     class second
     user nobody
     override
+
 )init";
 
     ActionManager action_manager;
@@ -812,12 +815,15 @@ TEST(init, RejectsNoUserStartingInV) {
 service A something
     class first
 )init";
+
     TemporaryFile tf;
     ASSERT_TRUE(tf.fd != -1);
     ASSERT_TRUE(android::base::WriteStringToFd(init_script, tf.fd));
+
     ServiceList service_list;
     Parser parser;
     parser.AddSectionParser("service", std::make_unique<ServiceParser>(&service_list, nullptr));
+
     ASSERT_TRUE(parser.ParseConfig(tf.path));
 
     if (GetIntProperty("ro.vendor.api_level", 0) > 202404) {
@@ -831,6 +837,7 @@ TEST(init, RejectsCriticalAndOneshotService) {
     if (GetIntProperty("ro.product.first_api_level", 10000) < 30) {
         GTEST_SKIP() << "Test only valid for devices launching with R or later";
     }
+
     std::string init_script =
             R"init(
 service A something
@@ -839,12 +846,15 @@ service A something
   critical
   oneshot
 )init";
+
     TemporaryFile tf;
     ASSERT_TRUE(tf.fd != -1);
     ASSERT_TRUE(android::base::WriteStringToFd(init_script, tf.fd));
+
     ServiceList service_list;
     Parser parser;
     parser.AddSectionParser("service", std::make_unique<ServiceParser>(&service_list, nullptr));
+
     ASSERT_TRUE(parser.ParseConfig(tf.path));
     ASSERT_EQ(1u, parser.parse_error_count());
 }
@@ -898,7 +908,7 @@ pid_t ForkExecvpAsync(const char* argv[]) {
 
 pid_t TracerPid(pid_t pid) {
     static constexpr std::string_view prefix{"TracerPid:"};
-    std::ifstream is(StringPrintf("/proc/%d/status", pid));
+    std::ifstream is(StrCat("/proc/", std::to_string(pid), "/status"));
     std::string line;
     while (std::getline(is, line)) {
         if (line.find(prefix) == 0) {

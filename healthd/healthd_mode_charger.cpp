@@ -350,10 +350,6 @@ void Charger::UpdateScreenState(int64_t now) {
         screen_switch_ = SCREEN_SWITCH_DISABLE;
     }
 
-    /* unblank the screen on first cycle and first frame */
-    if (batt_anim_.cur_cycle == 0 && batt_anim_.cur_frame == 0)
-        healthd_draw_->blank_screen(false, static_cast<int>(drm_));
-
     if (screen_blanked_) {
         healthd_draw_->blank_screen(false, static_cast<int>(drm_));
         screen_blanked_ = false;
